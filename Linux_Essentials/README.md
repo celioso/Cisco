@@ -12757,6 +12757,3 @@ En este laboratorio llevarás a cabo las siguientes tareas:
 - Crear un nuevo usuario con el comando `useradd`
 - Establecer y reiniciar la contraseña de un usuario con el comando `passwd`
 - Realizar cambios en la cuenta de usuario con el comando `usermod`
-
-
-544

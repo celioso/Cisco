@@ -12965,8 +12965,82 @@ La propiedad de archivo es crítica para la seguridad de los archivos. Cada arch
 
 Este capítulo se centrará en cómo especificar el usuario y grupo propietarios de un archivo. Además, se explorará el concepto de los permisos de archivo y directorio, incluyendo cómo cambiar los permisos de los archivos y directorios. Por defecto los permisos son los permisos establecidos para los archivos y directorios cuando se crean inicialmente.
 
-!
+![Why get LPI certified?](images/14-LPI-Graphics.png)
+
 **Porqué obtener una certificación LPI?**
 
 LPI ofrece credenciales que son reconocidas a lo ancho de toda la industria como un medio de validar habilidades a través de todas las distribuciones de Linux; para proporcionarte conocimiento básico y el más amplio rango de oportunidades de trabajo. Linux Essentials es un primer gran paso en acelerar tu carrera tecnológica.
+
+## 15.2 Propiedad de Archivo
+
+De forma predeterminada, los usuarios poseen los archivos que crean. Mientras que esta propiedad puede cambiarse, esta función requiere privilegios administrativos. Aunque la mayoría de los comandos generalmente muestran al usuario propietario como un nombre, el sistema operativo en realidad asociará la propiedad del usuario con el UID para ese nombre de usuario.
+
+Cada archivo también tiene un grupo propietario. En el capítulo anterior sobre la creación de los usuarios y grupos hablamos sobre el grupo primario del usuario. De forma predeterminada, el grupo primario del usuario que crea el archivo será el grupo propietario de los nuevos archivos. Los usuarios pueden cambiar a un propietario de grupo de un archivo a cualquier grupo al que pertenecen. De manera similar al usuario propietario, la asociación de un archivo con un grupo no está realmente hecha por nombre dentro del sistema operativo, sino por el GID del grupo.
+
+Puesto que la propiedad se determina por el UID y GID asociado con un archivo, cambiar el UID de un usuario (o borrar el usuario) tiene el efecto de hacer que el archivo que originalmente fue propiedad del usuario no tenga ningún usuario propietario real. Cuando no hay ningún UID en el archivo */etc/passwd* que coincide con el UID del propietario del archivo, el UID (el número) se mostrará como el usuario propietario del archivo en lugar del nombre de usuario (que ya no existe). Lo mismo ocurre con los grupos.
+
+El comando `id` puede ser útil para verificar la cuenta del usuario que estás usando y qué grupos están disponibles para ti. Mediante la visualización de la salida de este comando, puedes ver la información de la identidad del usuario expresada como un número y un nombre.
+
+La salida del comando `id` muestra el nombre de la cuenta de usuario y el UID del usuario actual seguido por el GID y el nombre del grupo primario y los GIDs y los nombres de grupo de todas las membresías de grupos:
+
+```bash
+sysadmin@localhost:~$ id
+uid=500(sysadmin) gid=500(sysadmin) groups=500(sysadmin),10001(research),10002(development)context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023
+```
+El ejemplo anterior muestra que el usuario tiene un UID de *500* para la cuenta del usuario sysadmin. Muestra que el grupo primario para este usuario tiene un GID de *500* para el grupo sysadmin.
+
+Ya que la cuenta de usuario y la cuenta del grupo primario tienen el mismo nombre y el mismo identificador numérico, esto indica que este usuario está en un grupo privado de usuario (UPG). Además, el usuario pertenece a dos grupos adicionales: el grupo *research*(o «investigación» en español) con un GID de *10001* y el grupo *development* (o «desarrollo» en español) con un GID de *10002*.
+
+Cuando se crea un archivo, éste pertenecerá al usuario actual y su grupo primario actual. Si el usuario del ejemplo anterior ejecutara un comando como `touch` para crear un archivo y luego ver los detalles de archivo, la salida sería como la siguiente:
+
+```bash
+sysadmin@localhost:~$ touch /tmp/filetest1
+sysadmin@localhost:~$ ls -l /tmp/filetest1
+-rw-rw-r--. 1 sysadmin sysadmin 0 Oct 21 10:18 /tmp/filetest1
+```
+El usuario propietario del archivo es *sysadmin* y el grupo propietario es *sysadmin*.
+
+## 15.3 Los Comandos newgrp y groups
+
+Si sabes que el archivo que vas crear debe pertenecer a un grupo diferente que tu grupo primario actual, entonces puedes utilizar el comando `newgrp` para cambiar tu grupo primario actual.
+
+Como se mostró anteriormente, el comando `id` lista tu información de identidad, incluyendo tu pertenencia a grupos. Si sólo estás interesado en conocer a qué grupos perteneces, puedes ejecutar el comando `groups`:
+
+```bash
+sysadmin@localhost:~$ groups
+sysadmin research development
+```
+
+La salida de `groups` puede no ser tan detallada como la salida del comando `id`, pero si todo lo que necesitas saber es a qué grupos puedes cambiar utilizando el comando `newgrp`, entonces el comando `groups` proporciona la información que necesitas. La salida del comando `id` muestra tu grupo primario actual, por lo que es útil verificar que el comando `newgrp` tuvo éxito.
+
+Por ejemplo, si el usuario *sysadmin* quería tener un archivo que fuera propiedad del grupo *research*, pero no era el grupo primario del usuario, el usuario podría utilizar el comando `newgrp` y comprobar el grupo primario correcto con el comando `id` antes de crear el nuevo archivo:
+
+```bash
+sysadmin@localhost:~$ id
+uid=502(sysadmin) gid=503(sysadmin) groups=503(sysadmin),10001(research),10002(development)context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023
+sysadmin@localhost:~$ newgrp research
+sysadmin@localhost:~$ id
+uid=502(sysadmin) gid=10001(research) groups=503(sysadmin),10001(research),10002(development) context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023
+```
+
+De la salida de los comandos anteriores, primero puedes ver que el GID del usuario es de *503* para el usuario sysadmin, y luego se ejecuta el comando `newgrp research`, y después el GID primario del usuario es de *10001*, el grupo *research*. Después de estos comandos, si el usuario quiere crear otro archivo y ver sus detalles, el nuevo archivo pertenecería al grupo *research*:
+
+```bash
+sysadmin@localhost:~$ touch /tmp/filetest2
+sysadmin@localhost:~$ ls -l /tmp/filetest2
+-rw-r--r--. 1 sysadmin research 0 Oct 21 10:53 /tmp/filetest2
+```
+
+El comando `newgrp` abre un shell nuevo; mientras el usuario permanece en ese shell, el grupo primario no cambiará. Para cambiar el grupo principal hacia el original, el usuario podría abandonar el shell nuevo ejecutando el comando `exit`. Por ejemplo:
+
+```bash
+sysadmin@localhost:~$ id
+uid=502(sysadmin) gid=10001(research) groups=503(sysadmin),10001(research),10002(development) context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023
+sysadmin@localhost:~$ exit
+exit
+sysadmin@localhost:~$ id
+uid=502(sysadmin) gid=503(sysadmin) groups=503(sysadmin),10001(research),10002(development) context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023
+```
+
+Se requieren privilegios administrativos para cambiar permanentemente el grupo primario del usuario. El usuario root ejecutaría el comando `usermod -g groupname username`.
 

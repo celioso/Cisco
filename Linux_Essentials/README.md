@@ -13020,7 +13020,7 @@ sysadmin@localhost:~$ id
 uid=502(sysadmin) gid=503(sysadmin) groups=503(sysadmin),10001(research),10002(development)context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023
 sysadmin@localhost:~$ newgrp research
 sysadmin@localhost:~$ id
-uid=502(sysadmin) gid=10001(research) groups=503(sysadmin),10001(research),10002(development) context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023
+uid=502(sysadmin) gid=10001(research) groups=503(sysadmin),10001(research),10002(development)context=unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023
 ```
 
 De la salida de los comandos anteriores, primero puedes ver que el GID del usuario es de *503* para el usuario sysadmin, y luego se ejecuta el comando `newgrp research`, y después el GID primario del usuario es de *10001*, el grupo *research*. Después de estos comandos, si el usuario quiere crear otro archivo y ver sus detalles, el nuevo archivo pertenecería al grupo *research*:
@@ -13043,4 +13043,189 @@ uid=502(sysadmin) gid=503(sysadmin) groups=503(sysadmin),10001(research),10002(d
 ```
 
 Se requieren privilegios administrativos para cambiar permanentemente el grupo primario del usuario. El usuario root ejecutaría el comando `usermod -g groupname username`.
+
+## 15.4 Los Comandos chgrp y stat
+
+Si quieres cambiar el grupo propietario de un archivo existente, puedes utilizar el comando `chgrp`. Como un usuario sin privilegios administrativos, el comando `chgrp` puede utilizarse solamente para cambiar el grupo propietario del archivo a un grupo del que el usuario ya sea miembro. Como usuario root, el comando `chgrp` puede utilizarse para cambiar el grupo propietario de cualquier archivo a cualquier grupo.
+
+Mientras que puedes ver la propiedad de un archivo con la opción `-l` del comando `ls`, el sistema proporciona otro comando que es útil al visualizar los permisos y la propiedad de los archivos: el comando `stat`. El comando `stat` muestra información más detallada acerca de un archivo, incluyendo el grupo propietario tanto por nombre de grupo como por el número GID:
+
+```bash
+sysadmin@localhost:~$ stat /tmp/filetest1
+  File: `/tmp/filetest1'
+  Size: 0         	Blocks: 0          IO Block: 4096   regular empty file
+Device: fd00h/64768d	Inode: 31477       Links: 1
+Access: (0664/-rw-rw-r--)  Uid: (  502/sysadmin)   Gid: (  503/sysadmin)
+Access: 2013-10-21 10:18:02.809118163 -0700
+Modify: 2013-10-21 10:18:02.809118163 -0700
+Change: 2013-10-21 10:18:02.809118163 -0700
+```
+
+El comando `stat` también será útil más adelante en este capítulo cuando hablemos de los permisos, ya que proporciona más detalles que el comando `ls -l`.
+
+El siguiente gráfico muestra al usuario *sysadmin* cambiando la propiedad de grupo de un archivo que posee el usuario:
+
+```bash
+sysadmin@localhost:~$ chgrp development /tmp/filetest1                      
+sysadmin@localhost:~$ stat /tmp/filetest1                                      File: `/tmp/filetest1'
+  Size: 0         	Blocks: 0          IO Block: 4096   regular empty file
+Device: fd00h/64768d	Inode: 528677       Links: 1
+Access: (0664/-rw-rw-r--)  Uid: (  500/sysadmin)   Gid: (  502/development)
+Access: 2013-10-21 10:18:02.809118163 -0500
+Modify: 2013-10-21 10:18:02.809118163 -0500
+Change: 2013-10-21 10:18:02.809118163 -0500                 
+sysadmin@localhost:~$
+```
+
+Si un usuario intenta modificar la propiedad de grupo de un archivo que no posee, recibirá un mensaje de error:
+
+```bash
+sysadmin@localhost:~$ chgrp development /etc/passwd
+chgrp: changing group of '/etc/passwd': Operation not permitted
+```
+
+A veces quieres no sólo cambiar los archivos en el directorio actual, pero también los archivos en los subdirectorios. Cuando se ejecuta con la opción `-R` (recursivo), el comando `chgrp` operará no sólo en el directorio actual, sino también en todos los directorios que pueden estar anidados bajo el directorio especificado. La operación también afectarán a todos los archivos en los subdirectorios, no sólo en los directorios.
+
+El gráfico siguiente ilustra el uso de la opción `-R`:
+
+```bash
+sysadmin@localhost:~$ cp -r /etc sound .
+sysadmin@localhost:~$ ls -ld sound
+drwxr-xr-x 1 sysadmin sysadmin 0 Dec 11 02:02 sound
+sysadmin@localhost:~$ls -lR sound
+sound:
+total 4
+drwxr-xr-x. 2 sysadmin sysadmin 4096 Oct 28 13:06 events
+
+sound/events:
+total 48
+-rw-r--r--. 1 sysadmin sysadmin 27223 Oct 28 13:06 gnome-2.soundlist
+-rw-r--r--. 1 sysadmin sysadmin 18097 Oct 28 13:06 gtk-events-2.soundlist
+sysadmin@localhost:~$ chgrp -R development sound
+sysadmin@localhost:~$ ls -ld sound
+drwxr-xr-x. 3 sysadmin development 4096 Oct 28 13:06 sound
+ls -lR sound
+sound:
+total 4
+drwxr-xr-x. 2 sysadmin development 4096 Oct 28 13:06 events
+
+sound/events:
+-rw-r--r--. 1 sysadmin development 27223 Oct 28 13:06 gnome-2.soundlist
+-rw-r--r--. 1 sysadmin development 18097 Oct 28 13:06 gtk-events-2.soundlist
+sysadmin@localhost:~$
+```
+
+## 15.5 Comando chown
+
+El comando `chown` permite al usuario root cambiar el usuario propietario de archivos y directorios. Un usuario normal no puede utilizar este comando para cambiar el usuario propietario de un archivo, ni siquiera para pasar la propiedad de uno de sus propios archivos a otro usuario. Sin embargo, el comando `chown` también permite cambiar la propiedad de grupo, que se puede lograr a través del root o el propietario del archivo.
+
+Existen tres maneras diferentes de ejecutar el comando `chown`. El primer método se utiliza para cambiar sólo al usuario propietario del archivo. Por ejemplo, si el usuario root quiere cambiar la propiedad de usuario del archivo *abc.txt* al usuario *ted*, entonces el siguiente comando puede ser ejecutado:
+
+`root@localhost:~# chown ted abc.txt`
+
+El segundo método es cambiar ambos el usuario y el grupo; esto también requiere privilegios de root. Para lograr esto, debes separar al usuario y el grupo por dos puntos o un punto. Por ejemplo:
+
+```bash
+root@localhost:~# chown user:group /path/to/file
+root@localhost:~# chown user.group /path/to/file
+```
+
+Si un usuario no tiene privilegios de root, puede utilizar el tercer método para cambiar el grupo propietario de un archivo al igual que el comando `chgrp`. Para usa `chown` para cambiar sólo la propiedad de grupo del archivo, usar dos puntos o un punto como un prefijo para el nombre del grupo:
+
+```bash
+root@localhost:~#  chown :group /path/to/file
+root@localhost:~#  chown .group /path/to/file
+```
+
+## 15.6 Permisos
+
+Al ejecutar el comando `ls -l`, la salida resultante muestra diez caracteres al principio de cada línea, que indican el tipo de archivo y los permisos del archivo:
+
+- El primer carácter indica el tipo de archivo.
+- Los caracteres 2-4 indican los permisos para el usuario al que pertenece el archivo.
+- Los caracteres 5-7 indican los permisos para el grupo al que pertenece el archivo.
+- Los caracteres 8-10 indican los permisos para "otros" o lo que se conoce a veces como los permisos del mundo. Esto incluiría todos los usuarios que no sean el propietario del archivo o un miembro del grupo del archivo.
+
+Por ejemplo, considera la salida del siguiente comando:
+
+```bash
+root@localhost:~# ls -l /etc/passwd
+-rw-r--r--. 1 root root 4135 May 27 21:08 /etc/passwd
+```
+
+Basándose en la salida del comando anterior, los primeros diez caracteres podrían ser descritos por la siguiente tabla:
+
+![caracteres](images/15.7_1.png)
+
+| Caracter | Tipo de Archivo |
+|---|---|
+| -	| Un archivo normal que puede estar vacío, contener texto o datos binarios. |
+| d	| Un archivo de directorio que contiene los nombres de otros archivos y enlaces a los mismos. |
+| l	| Un enlace simbólico es un nombre de archivo que hace referencia (apunta) a otro archivo. |
+| b	| Un archivo de bloque es el que se refiere a un dispositivo de hardware de bloque donde los datos se leen en bloques de datos. |
+| c	| Un archivo de caracteres es aquel que se refiere a un dispositivo de hardware de caracteres, donde se leen los datos un byte a la vez. |
+| p	| Una archivo «pipe» («barra vertical» en español) funciona de forma similar al símbolo de barra vertical («pipe» en inglés), lo que permite a la salida de un proceso comunicarse con otro proceso por el archivo «pipe», donde se utiliza la salida de un proceso como entrada para el otro proceso. |
+| s	| Un archivo de socket permite que se comuniquen dos procesos, donde se permite a ambos procesos enviar o recibir datos. |
+
+A pesar de que todos los tipos de archivos estan listados en la tabla anterior, lo más probable es que nunca te encontrarás nada más que archivos regulares, directorios y archivos de enlace, a menos que explores el directorio */dev*.
+
+Los caracteres de la parte de permisos de la salida tienen los siguientes significados:
+
+- **r** significa el permiso de **leer**
+- **w** significa el permiso de **escribir**
+- **x** significa el permiso de **ejecutar**
+
+Los permisos establecidos en estos archivos determinan el nivel de acceso que un usuario va a tener en el archivo. Cuando un usuario ejecuta un programa y el programa accede a un archivo, los permisos se comprueban para determinar si el usuario tiene los derechos de acceso correctos en el archivo.
+
+Los propios permisos son engañosamente simple y tienen un significado diferente dependiendo de si se aplican a un archivo o un directorio:
+
+| Permiso	| Significado relacionado a un archivo	|Significado relacionado a un directorio |
+|---|---|---|
+| r	| El proceso puede leer el contenido del archivo, es decir, los contenidos se pueden ver y copiar.	| Los nombres de archivo en el directorio se pueden enumerar, pero otros detalles no están disponibles. |
+| w	| El proceso puede escribir en este archivo, por lo que los cambios se pueden guardar. Ten en cuenta que el permiso *w* realmente requiere el permiso *r* en un archivo para que funcione correctamente.	| Los archivos se pueden agregar a un directorio o quitar del mismo. Ten en cuenta que el permiso *w* requiere el permiso *x* en el directorio para que funcione correctamente. |
+| x	| El archivo se puede ejecutar o correr como un proceso.	| El usuario puede utilizar el comando cd para «entrar» al directorio y utilizar el directorio en una ruta de acceso para acceder a los archivos y, potencialmente, a los subdirectorios de este directorio. |
+
+## 15.6.1 Comprendiendo los Permisos
+
+Mientras que la tabla de la página anterior puede ser una referencia útil, por sí sola no ofrece una descripción clara de cómo funcionan los permisos. Para entender mejor cómo funcionan los permisos, considera los siguientes escenarios.
+
+Para entender estos escenarios, primero debes entender el siguiente diagrama:
+
+![permisoso](images/15.7.1_1.png)
+
+La información importante viene resaltada. El primer cuadro representa el directorio */* con un usuario propietario root, un grupo propietario root y los permisos *rwxr-xr-x*. El segundo cuadro representa el directorio */data*, un directorio que está bajo el directorio */*. El tercer cuadro representa el archivo *abc.txt*, que se almacena en el directorio */data*.
+
+También debes entender que si eres el propietario del archivo/directorio, entonces sólo los permisos de propiedad de usuario se utilizarán para determinar el acceso a ese archivo/directorio.
+
+Si no eres el propietario, pero eres un miembro del grupo que posee el archivo/directorio, entonces sólo los permisos de propiedad de grupo se utilizarán para determinar el acceso a ese archivo o directorio.
+
+Si no eres el propietario y tampoco eres un miembro del grupo de archivos o directorios, entonces los permisos serían «otros».
+
+## 15.6.1.1 Escenario #1 - La importancia del Acceso al Directorio
+
+**Pregunta**: Según el siguiente diagrama, ¿Qué acceso tendría el usuario *bob* en el archivo *abc.txt*?
+
+![adc](images/15.7.1.1_1.png)
+
+**Respuesta**: Ninguno
+
+**Explicación**: Al principio podría parece que el usuario bob puede ver el contenido del archivo abc.txt, igual que copiar el archivo, modificar su contenido y ejecutarlo como un programa. Esta conclusión errónea sería el resultado de tener en cuenta únicamente permisos del archivo (*rwx* para el usuario *bob* en este caso).
+
+Sin embargo, para hacer algo con el archivo, el usuario debe primero «entrar» al directorio */data*. Los permisos para bob en el directorio */data* son los permisos para «otros» (*r--*), que significa bob no puede utilizar ni siquiera el comando cd para entrar al directorio. Si el permiso de ejecutar (*--x*) fuera configurado para el directorio, entonces el usuario *bob* sería capaz de «entrar» al directorio, lo que significa que se aplicarían los permisos del propio archivo.
+
+**Lección aprendida**: Los permisos de todos los directorios padres deben considerarse antes de considerar los permisos en un archivo específico.
+
+## 15.6.1.2 Escenario #2 - Visualizar el Contenido del Directorio
+
+**Pregunta**: Según el diagrama siguiente, ¿Quién puede utilizar el comando `ls` para mostrar el contenido del directorio /data (`ls /data`)?
+
+![data](images/15.7.1.2_1.png)
+
+**Respuesta**: Todos los usuarios
+
+**Explicación**: Todo lo que es necesario para poder ver el contenido de un directorio es el permiso *r* en el directorio (y poder acceder a los directorios padres). El permiso *x* para todos los usuarios en el directorio */* significa que todos los usuarios pueden usar */* como parte de la ruta, así que todo el mundo puede pasar a través del directorio */* al directorio */data*. El permiso de *r* para todos los usuarios en el directorio */data* significa que todos los usuarios pueden utilizar el comando `ls` para ver el contenido. Esto incluye los archivos ocultos, entonces el comando `ls -a` también funciona en este directorio.
+
+Sin embargo, ten en cuenta que para ver los datos de los archivos (`ls -l`) requiere tambien el permiso *x* en el directorio. Así que mientras el usuario root y los miembros del grupo root tienen este acceso en el directorio */data*, otros usuarios no pueden ejecutar `ls -l /data`.
+
+**Lección aprendida**: El permiso *r* permite a un usuario ver un listado del directorio.
 

@@ -13229,3 +13229,30 @@ Sin embargo, ten en cuenta que para ver los datos de los archivos (`ls -l`) requ
 
 **Lección aprendida**: El permiso *r* permite a un usuario ver un listado del directorio.
 
+## 15.6.1.3 Escenario #3 - Eliminar el Contenido del Directorio
+
+**Pregunta**: Según el diagrama siguiente, ¿Quién puede eliminar el archivo */data/abc.txt*?
+
+1[Eliminar el Contenido del Directorio](images/15.7.1.3_1.png)
+
+**Respuesta**: Sólo el usuario root
+
+**Explicación**: Un usuario no necesita ninguno permiso en el archivo para eliminarlo. El permiso `w` en el directorio en el cual se almacena el archivo se necesita para eliminar un archivo de un directorio. Con base en esto, parece que todos los usuarios pueden eliminar el archivo */data/abc.txt*, ya que todo el mundo tiene el permiso *w* en el directorio.
+
+Sin embargo, para eliminar un archivo, también tienes que poder «entrar» al directorio. Puesto que sólo el usuario root tiene el permiso x en el directorio */data*, sólo el root puede «entrar» a ese directorio con el fin de eliminar los archivos de este directorio.
+
+**Lección aprendida**: El permiso *w* permite eliminar los archivos de un directorio, pero sólo si el usuario también tiene el permiso *x* en el directorio.
+
+## 15.6.1.4 Escenario #4 - Acceso a los Contenidos de un Directorio
+
+**Pregunta**: Verdadero o falso: Según el siguiente diagrama, ¿Puede el usuario *bob* ejecutar con éxito el siguiente comando: more `/data/abc.txt`?
+
+![Acceso a los Contenidos de un Directorio](images/15.7.1.4_1.png)
+
+**Respuesta**: Verdadero
+
+**Explicación**: Como se mencionó anteriormente, para acceder a un archivo, el usuario debe tener acceso al directorio. El acceso al directorio sólo requiere el permiso *x*; aunque el permiso de *r* sería útil para listar los archivos en un directorio, no se necesita para «entrar» en el directorio y acceder a los archivos dentro del directorio.
+
+Cuando se ejecuta el comando `more /data/abc.txt`, se comprueban los siguientes permisos: el permiso *x* en el directorio */*, el permiso *x* en el directorio data y el permiso *r* en el archivo *abc.txt*. Puesto que el usuario bob tiene todos estos permisos, el comando se ejecuta con éxito.
+
+**Lección aprendida**: El permiso *x* se necesita para «entrar» a un directorio, pero no se necesita el permiso *r* en el directorio, a menos, que quieras listar el contenido del directorio.
